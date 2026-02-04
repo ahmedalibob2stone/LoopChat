@@ -1,0 +1,33 @@
+workflows:
+  my-workflow:
+    name: Build App
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      flutter: 3.27.4
+      xcode: 26.2
+      vars:
+        PUBLIC_ENV_VAR: "value her"
+    scripts:
+      - name: Get Flutter Dependencies
+        script: flutter pub get
+
+      - name: Create local.properties for Codemagic
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          echo "flutter.sdk=$FLUTTER_ROOT" >> android/local.properties
+
+      - name: Decode google-services.json
+        script: |
+          echo $GOOGLE_SERVICES_JSON | base64 --decode > android/app/google-services.json
+
+      - name: Build Android APK
+        script: flutter build apk --release -v
+
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk
+
+    publishing:
+      email:
+        recipients:
+          - ahmedali205001@gmail.com

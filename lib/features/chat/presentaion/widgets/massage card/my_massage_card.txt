@@ -1,0 +1,638 @@
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:swipe_to/swipe_to.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../../../../core/constants/app_colors.dart';
+
+import '../../../../../core/utilties/helpers/message_type_enum.dart';
+import '../../../../provider/massage/viewmodel/information/chat_list_user_viewmodel_provider.dart';
+import '../../../../state/massage/model/temp/temp_massage_entity.dart';
+import '../../../../state/massage/model/temp/temp_message_wrapper_entity.dart';
+
+import '../full screan/full_screan_image_screan_widget.dart';
+import '../type of massage/display_type_of_massage.dart';
+import '../video player/video_player.dart';
+
+
+class MyMessageCard extends ConsumerWidget {
+  final String message;
+  final String date;
+  final EnumData type;
+  final VoidCallback onLeftSwipe;
+  final String repliedText;
+  final String username;
+  final EnumData repliedMessageType;
+  final String uid;
+  final bool isSeen;
+  final String chatId;
+  final String messageId;
+  final String profileUrl;
+  final bool isLocalBlocked;
+  final bool isTempMessage;
+  final TempMessageWrapper? tempMessage;
+  final bool isGroupChat;
+  final VoidCallback? onLongPressMessage;
+  final VoidCallback? handleReply;
+  const MyMessageCard({
+    Key? key,
+    required this.message,
+    required this.date,
+    required this.type,
+    required this.onLeftSwipe,
+    required this.repliedText,
+    required this.username,
+    required this.repliedMessageType,
+    required this.uid,
+    required this.chatId,
+    required this.messageId,
+    required this.isSeen,
+    required this.profileUrl,
+    this.isLocalBlocked = false,
+    this.isTempMessage = false,
+    this.tempMessage,
+    required this.isGroupChat,
+    required this.onLongPressMessage,
+    required this.handleReply,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isReplying = repliedText.isNotEmpty;
+    final width = MediaQuery.of(context).size.width;
+
+    return SwipeTo(
+      onLeftSwipe: (_) => onLeftSwipe(),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width * 0.8),
+          child: Stack(
+            children: [
+              _buildMessageCard(context, ref, isReplying),
+
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessageCard(BuildContext context, WidgetRef ref, bool isReplying) {
+    return InkWell(
+      onLongPress: () => onLongPressMessage,
+      child: Card(
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        color: AppColors.messageCard,
+        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Stack(
+          children: [
+            Padding(
+              padding:
+
+              type == EnumData.text
+                  ? const EdgeInsets.fromLTRB(10, 5, 10, 20) :
+              type == EnumData.replaymassage
+                  ? const EdgeInsets.fromLTRB(20, 5, 25, 25)
+                  : const EdgeInsets.fromLTRB(5, 5, 5, 25),
+
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+
+
+                  if (isReplying) _buildReplyMessage(context),
+                  _buildMessageContent(context, ref, isReplying),
+                ],
+              ),
+            ),
+            _buildTimestampAndSeenIcon(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReplyMessage(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    double replyMaxWidth = width * 0.5;
+    return Container(
+      width: replyMaxWidth,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade200.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+        border: Border.all(
+          color: Colors.grey.withOpacity(0.3),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (username.isNotEmpty) ...[
+            Text(
+              username,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+
+            ),
+
+
+            const SizedBox(height: 4),
+            // خط خفيف تحت الاسم
+            Container(
+              height: 1,
+              width: double.infinity,
+              color: Colors.black.withOpacity(0.2),
+              margin: const EdgeInsets.only(bottom: 4),
+            ),
+          ],
+
+          // نصوص وروابط
+          if (repliedMessageType == EnumData.text || repliedMessageType == EnumData.link)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: replyMaxWidth - 16),
+              child: DisplayTypeofMassage(
+                message: repliedText,
+                type: repliedMessageType,
+                maxWidth: replyMaxWidth - 16, chatId:chatId,
+              ),
+            )
+          else
+          // الصور والفيديوهات
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: replyMaxWidth - 16,
+                  maxHeight: 120,
+                ),
+                child: DisplayTypeofMassage(
+                  message: repliedText,
+                  type: repliedMessageType,chatId:chatId,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimestampAndSeenIcon() {
+    return Positioned(
+      bottom: 4,
+      right: 5,
+      child: Row(
+        children: [
+          Text(
+            date,
+            style: const TextStyle(fontSize: 10, color: Colors.white60),
+          ),
+          const SizedBox(width: 2),
+          Icon(
+            isLocalBlocked
+                ? Icons.error
+                : (isTempMessage
+                ? Icons.access_time
+                : (isSeen ? Icons.done_all : Icons.done)),
+            size: 15,
+            color: isLocalBlocked
+                ? Colors.red
+                : (isTempMessage
+                ? Colors.grey
+                : (isSeen ? Colors.blue : Colors.white60)),
+          ),
+        ],
+      ),
+    );
+  }
+
+
+
+  RichText _buildRichText(String text) {
+    final linkRegex = RegExp(
+      r'((https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/\S*)?)',
+      caseSensitive: false,
+    );
+
+    List<InlineSpan> children = [];
+    int start = 0;
+
+    for (final match in linkRegex.allMatches(text)) {
+      if (match.start > start) {
+        children.add(TextSpan(
+            text: text.substring(start, match.start),
+            style: const TextStyle(color: Colors.white)));
+      }
+      final url = text.substring(match.start, match.end);
+      children.add(
+        TextSpan(
+          text: url,
+          style: const TextStyle(
+              color: Colors.blue, decoration: TextDecoration.underline),
+          recognizer: TapGestureRecognizer()
+            ..onTap = () async {
+              final uri =
+              Uri.parse(url.startsWith('http') ? url : 'https://$url');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+        ),
+      );
+      start = match.end;
+    }
+
+    if (start < text.length) {
+      children.add(TextSpan(
+          text: text.substring(start),
+          style: const TextStyle(color: Colors.white)));
+    }
+
+    return RichText(text: TextSpan(children: children));
+  }
+
+  Widget _buildMessageContent(BuildContext context, WidgetRef ref, bool isReplying) {
+    if (isTempMessage && tempMessage != null) {
+      final temp = tempMessage!.temp;
+
+      if (type == EnumData.replaymassage) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.66),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (temp.repliedText != null && temp.repliedText!.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  margin: const EdgeInsets.only(bottom: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: _buildRepliedContent(temp.repliedText!, temp.repliedMessageType!),
+                ),
+              _buildActualContent(context, temp),
+            ],
+          ),
+        );
+      }
+
+      switch (type) {
+        case EnumData.text:
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.messageCard, // نفس لون الكارد المستخدم في MyMessageCard
+              borderRadius: BorderRadius.circular(16),
+            ),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.65,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildRichText(message),
+              ],
+            ),
+          );
+
+        case EnumData.image:
+          final imageFile = temp.file;
+          final uploadedUrl = temp.uploadedUrl;
+
+
+          final allMedia = ref.watch(
+              chatListViewModelProvider(chatId).select((state) => state.allMedia)
+          );
+
+          final currentIndex = ref.watch(
+              chatListViewModelProvider(chatId)
+                  .select((state) => state.allMedia.indexOf(message))
+          );
+
+
+
+          return GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FullscreenImageGallery(
+                    media: allMedia,
+                    initialIndex: currentIndex,
+                  ),
+                ),
+              );
+            },
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    width: MediaQuery.of(context).size.width * 0.55,
+                    height: 200,
+                    child: uploadedUrl != null
+                        ? Image.network(uploadedUrl, fit: BoxFit.cover)
+                        : (imageFile != null ? Image.file(imageFile, fit: BoxFit.cover) : const SizedBox()),
+                  ),
+                ),
+                if (temp.showProgress)
+                  Positioned(
+                    bottom: 8,
+                    left: 8,
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.0,
+                        value: temp.progressValue,
+                        color: Colors.blue,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+
+        case EnumData.video:
+          final String? videoUrl = temp?.file?.path?.endsWith('.mp4') == true
+              ? temp!.file!.path
+              : (message.endsWith('.mp4') ? message : null);
+
+          if (videoUrl == null) {
+            return Container(
+              width: MediaQuery.of(context).size.width * 0.55,
+              height: 200,
+              decoration: BoxDecoration(
+                color: Colors.black12,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Center(
+                child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
+              ),
+            );
+          }
+          final allMedia = ref.watch(
+              chatListViewModelProvider(chatId).select((state) => state.allMedia)
+          );
+
+          final currentIndex = ref.watch(
+              chatListViewModelProvider(chatId)
+                  .select((state) => state.allMedia.indexOf(message))
+          );
+
+
+          return GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FullscreenImageGallery(
+                    media: allMedia,
+                    initialIndex: currentIndex,
+                  ),
+                ),
+              );
+            },
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    width: MediaQuery.of(context).size.width * 0.55,
+                    height: 200,
+                    child: CustomVideoPlayer(videoUrl: videoUrl),
+                  ),
+                ),
+                if (temp?.showProgress ?? false)
+                  Positioned(
+                    bottom: 8,
+                    left: 8,
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.0,
+                        value: temp!.progressValue,
+                        color: Colors.blue,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+
+        case EnumData.audio:
+          bool isPlaying = false;
+          final audioUrl = isTempMessage ? temp!.file?.path ?? "" : message;
+          final showProgress = isTempMessage ? temp!.showProgress : false;
+          final progressValue = isTempMessage ? temp!.progressValue : 0.0;
+
+          return Stack(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width * 0.55,
+                  maxHeight: 65,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: Container(
+                    color: Colors.black12,
+                    child: Center(
+                      child: IconButton(
+                        iconSize: 36,
+                        icon: Icon(
+                          isPlaying ? Icons.pause_circle : Icons.play_circle,
+                          color: Colors.grey.shade700,
+                        ),
+                        onPressed: () async {},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (showProgress)
+                Positioned(
+                  bottom: 8,
+                  left: 8,
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.0,
+                      value: progressValue,
+                      color: Colors.blue,
+                    ),
+                  ),
+                ),
+            ],
+          );
+
+        case EnumData.gif:
+          final gifUrl = temp.uploadedUrl;
+          final gifFile = temp.file;
+          final allMedia = ref.watch(
+              chatListViewModelProvider(chatId).select((state) => state.allMedia)
+          );
+
+          final currentIndex = ref.watch(
+              chatListViewModelProvider(chatId)
+                  .select((state) => state.allMedia.indexOf(message))
+          );
+
+
+          return GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FullscreenImageGallery(
+                    media: allMedia,
+                    initialIndex: currentIndex,
+                  ),
+                ),
+              );
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.55,
+                height: 200,
+                child: gifUrl != null
+                    ? Image.network(gifUrl, fit: BoxFit.cover)
+                    : (gifFile != null ? Image.file(gifFile, fit: BoxFit.cover) : const SizedBox()),
+              ),
+            ),
+          );
+
+        case EnumData.link:
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.messageCard,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.65,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildRichText(temp.link ?? message ?? "جاري رفع الرابط...")
+              ],
+            ),
+          );
+
+        default:
+          return DisplayTypeofMassage(message: message, type: type,chatId:chatId,);
+      }
+    } else {
+      return DisplayTypeofMassage(message: message, type: type,chatId:chatId,);
+    }
+  }
+
+  Widget _buildRepliedContent(String text, EnumData type) {
+    switch (type) {
+      case EnumData.text:
+        return Text(
+          text,
+          style: const TextStyle(
+              color: Colors.black87, fontStyle: FontStyle.italic, fontSize: 13),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      case EnumData.image:
+        return Row(
+          children: const [
+            Icon(Icons.image, size: 20),
+            SizedBox(width: 4),
+            Text("Photo", style: TextStyle(fontSize: 13))
+          ],
+        );
+      case EnumData.video:
+        return Row(
+          children: const [
+            Icon(Icons.videocam, size: 20),
+            SizedBox(width: 4),
+            Text("Video", style: TextStyle(fontSize: 13))
+          ],
+        );
+      case EnumData.audio:
+        return Row(
+          children: const [
+            Icon(Icons.audiotrack, size: 20),
+            SizedBox(width: 4),
+            Text("Audio", style: TextStyle(fontSize: 13))
+          ],
+        );
+      case EnumData.gif:
+        return Row(
+          children: const [
+            Icon(Icons.gif, size: 20),
+            SizedBox(width: 4),
+            Text("GIF", style: TextStyle(fontSize: 13))
+          ],
+        );
+      case EnumData.link:
+        return Row(
+          children: const [
+            Icon(Icons.link, size: 20),
+            SizedBox(width: 4),
+            Text("Link", style: TextStyle(fontSize: 13))
+          ],
+        );
+      default:
+        return const SizedBox();
+    }
+  }
+
+  Widget _buildActualContent(BuildContext context, TempMessage temp) {
+    switch (temp.type) {
+      case EnumData.text:
+        return _buildRichText(temp.text);
+      case EnumData.image:
+        final uploadedUrl = temp.uploadedUrl;
+        final file = temp.file;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: uploadedUrl != null
+              ? Image.network(uploadedUrl, fit: BoxFit.cover)
+              : (file != null ? Image.file(file, fit: BoxFit.cover) : const SizedBox()),
+        );
+      case EnumData.video:
+        final file = temp.file!;
+        return CustomVideoPlayer(videoUrl: file.path);
+      case EnumData.audio:
+        bool isPlaying = false;
+        return IconButton(
+          icon: Icon(isPlaying ? Icons.pause_circle : Icons.play_circle),
+          onPressed: () {},
+        );
+      case EnumData.gif:
+        return temp.file != null
+            ? Image.file(temp.file!, fit: BoxFit.cover)
+            : const Icon(Icons.broken_image, size: 50, color: Colors.grey);
+      case EnumData.link:
+        return _buildRichText(temp.text);
+      case EnumData.replaymassage:
+        return _buildRichText(temp.text);
+    }
+  }
+}
